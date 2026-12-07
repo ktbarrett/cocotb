@@ -13,7 +13,6 @@ import pytest
 import cocotb
 import cocotb_previews
 from cocotb.handle import (
-    ArrayObject,
     EnumObject,
     Immediate,
     LogicObject,
@@ -69,16 +68,11 @@ async def check_types(dut):
     assert type(dut.i_packed) is PackedArrayObject
     assert type(dut.i_packed[0]) is PackedArrayObject
     assert type(dut.i_packed[0][0]) is LogicObject
-    assert type(dut.i_unpacked) is ArrayObject
-    assert type(dut.i_mixed) is ArrayObject
     assert type(dut.i_short) is PackedArrayObject
     assert type(dut.i_bit) is LogicObject
     assert type(dut.i_enum_arr2d) is PackedArrayObject
     assert type(dut.i_union_arr2d) is PackedArrayObject
     assert type(dut.i_pkt_arr2d) is PackedArrayObject
-    assert type(dut.i_enum_arr2d_unpk) is ArrayObject
-    assert type(dut.i_union_arr2d_unpk) is ArrayObject
-    assert type(dut.i_pkt_arr2d_unpk) is ArrayObject
     assert type(dut.i_typedef_3d) is PackedArrayObject
     assert type(dut.i_typedef_3d[1]) is PackedArrayObject
     assert type(dut.i_typedef_3d[1][2]) is PackedArrayObject

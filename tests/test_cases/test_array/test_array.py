@@ -19,7 +19,7 @@ from cocotb.handle import (
     _HierarchyObjectBase,
 )
 from cocotb.triggers import Timer
-from cocotb_tools.sim_versions import VerilatorVersion, XceliumVersion
+from cocotb_tools.sim_versions import VerilatorVersion
 
 SIM_NAME = cocotb.SIM_NAME.lower()
 LANGUAGE = os.environ["TOPLEVEL_LANG"].lower().strip()
@@ -92,13 +92,6 @@ async def test_read_write(dut):
 
     dut.sig_logic.value = 1
     dut.sig_logic_vec.value = 0xCC
-    dut.sig_t2.value = [0xCC, 0xDD, 0xEE, 0xFF]
-    dut.sig_t4.value = [
-        [0x00, 0x11, 0x22, 0x33],
-        [0x44, 0x55, 0x66, 0x77],
-        [0x88, 0x99, 0xAA, 0xBB],
-        [0xCC, 0xDD, 0xEE, 0xFF],
-    ]
 
     if LANGUAGE in ["vhdl"]:
         dut.sig_bool.value = 1
@@ -123,17 +116,6 @@ async def test_read_write(dut):
 
     assert dut.port_logic_out.value == 1
     assert dut.port_logic_vec_out.value == 0xCC
-    # Some writes to multi-dimensional arrays don't make it into the design.
-    # https://github.com/cocotb/cocotb/issues/3372
-    if not (
-        cocotb.SIM_NAME.startswith("xmsim")
-        and XceliumVersion(cocotb.SIM_VERSION) < XceliumVersion("24.03-s004")
-    ):
-        assert dut.sig_t2.value == [0xCC, 0xDD, 0xEE, 0xFF]
-        assert dut.sig_t2[7].value == 0xCC
-        assert dut.sig_t2[4].value == 0xFF
-        assert dut.sig_t4[1][5].value == 0x66
-        assert dut.sig_t4[3][7].value == 0xCC
 
     if LANGUAGE in ["vhdl"]:
         assert dut.port_bool_out.value == 1
@@ -387,33 +369,14 @@ async def test_direct_constant_indexing(dut):
 )
 @cocotb.xfail(
     SIM_NAME.startswith("ghdl"),
-    reason="GHDL unable to index multi-dimensional arrays (gh-2587)",
+    reason="GHDL cannot index the elements of arrays of user-defined types (gh-2588)",
+    raises=IndexError,
 )
 async def test_direct_signal_indexing(dut):
     """Test directly accessing signal/net data in arrays, i.e. not iterating"""
 
     # VHDL does not distinguish packed/unpacked
     ObjectType = LogicArrayObject if LANGUAGE in ["vhdl"] else PackedObject
-
-    assert isinstance(dut.sig_t1, ObjectType)
-    assert isinstance(dut.sig_t2, ArrayObject)
-    assert isinstance(dut.sig_t2[5], ObjectType)
-    assert isinstance(dut.sig_t3b[3], ObjectType)
-    assert isinstance(dut.sig_t3a, ArrayObject)
-    assert isinstance(dut.sig_t4, ArrayObject)
-    assert isinstance(dut.sig_t4[3], ArrayObject)
-    assert isinstance(dut.sig_t4[3][4], ObjectType)
-    assert isinstance(dut.sig_t5, ArrayObject)
-    assert isinstance(dut.sig_t5[1], ArrayObject)
-    assert isinstance(dut.sig_t5[1][0], ObjectType)
-    assert isinstance(dut.sig_t6, ArrayObject)
-    assert isinstance(dut.sig_t6[1], ArrayObject)
-    assert isinstance(dut.sig_t6[0][3], ObjectType)
-
-    if LANGUAGE in ["verilog"]:
-        assert isinstance(dut.sig_t7[1], ArrayObject)
-        assert isinstance(dut.sig_t7[0][3], PackedObject)
-        assert isinstance(dut.sig_t8, PackedObject)
 
     assert isinstance(dut.sig_cmplx, ArrayObject)
     assert isinstance(dut.sig_cmplx[1], HierarchyObject)

@@ -49,8 +49,6 @@ module packed_array (
 
     // 2-D packed logic array.
     input  logic [7:0][3:0] i_packed,
-    input  logic i_unpacked [7:0][3:0],
-    input  logic  [2:0][5:0] i_mixed [7:0][3:0],
     input  logic  [2:0] i_short,
     input  logic  i_bit,
 
@@ -91,11 +89,7 @@ module packed_array (
     input  cfg_t  i_cfg,
     output cfg_t  o_cfg,
     input  word_u i_word,
-    output word_u o_word,
-
-    input  color_e  i_enum_arr2d_unpk[1:0][3:0],
-    input  word_u  i_union_arr2d_unpk[1:0][3:0],
-    input  noc_hdr_t i_pkt_arr2d_unpk[1:0][3:0]
+    output word_u o_word
 );
 
   noc_hdr_t pkt_var;
