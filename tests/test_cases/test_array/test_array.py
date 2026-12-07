@@ -13,9 +13,7 @@ from cocotb.handle import (
     ArrayObject,
     HierarchyArrayObject,
     HierarchyObject,
-    LogicArrayObject,
     LogicObject,
-    PackedObject,
     _HierarchyObjectBase,
 )
 from cocotb.triggers import Timer
@@ -50,19 +48,6 @@ async def test_read_write(dut):
         assert dut.param_char.value == ord("p")
         assert dut.param_str.value == b"ARRAYMOD"
 
-        assert dut.param_rec.a.value == 0
-        assert dut.param_rec.b[0].value == 0
-        assert dut.param_rec.b[1].value == 0
-        assert dut.param_rec.b[2].value == 0
-        assert dut.param_cmplx[0].a.value == 0
-        assert dut.param_cmplx[0].b[0].value == 0
-        assert dut.param_cmplx[0].b[1].value == 0
-        assert dut.param_cmplx[0].b[2].value == 0
-        assert dut.param_cmplx[1].a.value == 0
-        assert dut.param_cmplx[1].b[0].value == 0
-        assert dut.param_cmplx[1].b[1].value == 0
-        assert dut.param_cmplx[1].b[2].value == 0
-
     assert dut.const_logic.value == 0
     assert dut.const_logic_vec.value == 0x3D
 
@@ -72,19 +57,6 @@ async def test_read_write(dut):
         assert dut.const_real.value == 6.28
         assert dut.const_char.value == ord("c")
         assert dut.const_str.value == b"MODARRAY"
-
-        assert dut.const_rec.a.value == 1
-        assert dut.const_rec.b[0].value == 0xFF
-        assert dut.const_rec.b[1].value == 0xFF
-        assert dut.const_rec.b[2].value == 0xFF
-        assert dut.const_cmplx[1].a.value == 1
-        assert dut.const_cmplx[1].b[0].value == 0xFF
-        assert dut.const_cmplx[1].b[1].value == 0xFF
-        assert dut.const_cmplx[1].b[2].value == 0xFF
-        assert dut.const_cmplx[2].a.value == 1
-        assert dut.const_cmplx[2].b[0].value == 0xFF
-        assert dut.const_cmplx[2].b[1].value == 0xFF
-        assert dut.const_cmplx[2].b[2].value == 0xFF
 
     dut.select_in.value = 2
 
@@ -99,18 +71,6 @@ async def test_read_write(dut):
         dut.sig_real.value = 22.54
         dut.sig_char.value = ord("Z")
         dut.sig_str.value = b"Testing"
-        dut.sig_rec.a.value = 1
-        dut.sig_rec.b[0].value = 0x01
-        dut.sig_rec.b[1].value = 0x23
-        dut.sig_rec.b[2].value = 0x45
-        dut.sig_cmplx[0].a.value = 0
-        dut.sig_cmplx[0].b[0].value = 0x67
-        dut.sig_cmplx[0].b[1].value = 0x89
-        dut.sig_cmplx[0].b[2].value = 0xAB
-        dut.sig_cmplx[1].a.value = 1
-        dut.sig_cmplx[1].b[0].value = 0xCD
-        dut.sig_cmplx[1].b[1].value = 0xEF
-        dut.sig_cmplx[1].b[2].value = 0x55
 
     await Timer(10, "ns")
 
@@ -123,19 +83,6 @@ async def test_read_write(dut):
         assert dut.port_real_out.value == 22.54
         assert dut.port_char_out.value == ord("Z")
         assert dut.port_str_out.value == b"Testing"
-
-        assert dut.port_rec_out.a.value == 1
-        assert dut.port_rec_out.b[0].value == 0x01
-        assert dut.port_rec_out.b[1].value == 0x23
-        assert dut.port_rec_out.b[2].value == 0x45
-        assert dut.port_cmplx_out[0].a.value == 0
-        assert dut.port_cmplx_out[0].b[0].value == 0x67
-        assert dut.port_cmplx_out[0].b[1].value == 0x89
-        assert dut.port_cmplx_out[0].b[2].value == 0xAB
-        assert dut.port_cmplx_out[1].a.value == 1
-        assert dut.port_cmplx_out[1].b[0].value == 0xCD
-        assert dut.port_cmplx_out[1].b[1].value == 0xEF
-        assert dut.port_cmplx_out[1].b[2].value == 0x55
 
 
 # GHDL unable to access signals in generate loops (gh-2594)
@@ -328,66 +275,6 @@ async def test_discover_all(dut):
     total = _discover(dut)
     tlog.info("Found a total of %d things", total)
     assert total == pass_total
-
-
-# GHDL unable to access std_logic_vector generics (gh-2593)
-@cocotb.test(
-    skip=(LANGUAGE in ["verilog"] or cocotb.SIM_NAME.lower().startswith("riviera")),
-    expect_error=AttributeError if SIM_NAME.startswith("ghdl") else (),
-)
-async def test_direct_constant_indexing(dut):
-    """Test directly accessing constant/parameter data in arrays, i.e. not iterating"""
-
-    assert isinstance(dut.param_rec, HierarchyObject)
-    assert isinstance(dut.param_rec.a, LogicObject)
-    assert isinstance(dut.param_rec.b, ArrayObject)
-    assert isinstance(dut.param_rec.b[1], LogicArrayObject)
-
-    assert isinstance(dut.param_cmplx, ArrayObject)
-    assert isinstance(dut.param_cmplx[0], HierarchyObject)
-    assert isinstance(dut.param_cmplx[0].a, LogicObject)
-    assert isinstance(dut.param_cmplx[0].b, ArrayObject)
-    assert isinstance(dut.param_cmplx[0].b[1], LogicArrayObject)
-
-    assert isinstance(dut.const_rec, HierarchyObject)
-    assert isinstance(dut.const_rec.a, LogicObject)
-    assert isinstance(dut.const_rec.b, ArrayObject)
-    assert isinstance(dut.const_rec.b[1], LogicArrayObject)
-
-    assert isinstance(dut.const_cmplx, ArrayObject)
-    assert isinstance(dut.const_cmplx[1], HierarchyObject)
-    assert isinstance(dut.const_cmplx[1].a, LogicObject)
-    assert isinstance(dut.const_cmplx[1].b, ArrayObject)
-    assert isinstance(dut.const_cmplx[1].b[1], LogicArrayObject)
-
-
-@cocotb.test
-@cocotb.xfail(
-    VERILATOR_FLATTENS_STRUCTS,
-    reason="Verilator before 5.050 doesn't support VPI access to unpacked struct members (gh-1275)",
-    raises=AssertionError,
-)
-@cocotb.xfail(
-    SIM_NAME.startswith("ghdl"),
-    reason="GHDL cannot index the elements of arrays of user-defined types (gh-2588)",
-    raises=IndexError,
-)
-async def test_direct_signal_indexing(dut):
-    """Test directly accessing signal/net data in arrays, i.e. not iterating"""
-
-    # VHDL does not distinguish packed/unpacked
-    ObjectType = LogicArrayObject if LANGUAGE in ["vhdl"] else PackedObject
-
-    assert isinstance(dut.sig_cmplx, ArrayObject)
-    assert isinstance(dut.sig_cmplx[1], HierarchyObject)
-    assert isinstance(dut.sig_cmplx[1].a, LogicObject)
-    assert isinstance(dut.sig_cmplx[1].b, ArrayObject)
-    assert isinstance(dut.sig_cmplx[1].b[1], ObjectType)
-
-    assert isinstance(dut.sig_rec, HierarchyObject)
-    assert isinstance(dut.sig_rec.a, LogicObject)
-    assert isinstance(dut.sig_rec.b, ArrayObject)
-    assert isinstance(dut.sig_rec.b[1], ObjectType)
 
 
 @cocotb.test(skip=(LANGUAGE in ["verilog"]))

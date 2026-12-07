@@ -8,23 +8,6 @@
 `timescale 1 ps / 1 ps
 `endif  // `ifndef NOTIMESCALE
 
-`ifndef __ICARUS__
-
-typedef struct
-{
-    logic a_in;
-    logic b_out;
-} test_struct_unpacked;
-
-typedef struct packed
-{
-    logic val_a;
-    logic val_b;
-    logic value;
-} test_struct_packed;
-
-`endif  // `ifndef __ICARUS__
-
 interface TestInterface ();
 
    logic [31:0] addr;
@@ -53,8 +36,6 @@ module sample_module #(
     input  integer                              stream_in_int,
     output real                                 stream_out_real,
     output integer                              stream_out_int,
-    input  test_struct_unpacked                 inout_if,
-    input  test_struct_packed                   my_struct,
     input  string                               stream_in_string,
 `endif  // `ifndef __ICARUS__
     input  [7:0]                                stream_in_data,
@@ -112,8 +93,6 @@ always @(stream_in_string) begin
     end
 end
 `endif //  `ifndef _VCP
-
-test_struct_unpacked struct_var;
 `endif //  `ifndef __ICARUS__
 
 and test_and_gate(and_output, stream_in_ready, stream_in_valid);

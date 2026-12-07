@@ -32,8 +32,6 @@ entity sample_module is
         stream_in_string                : in    string(1 to 64);
         stream_in_bool                  : in    boolean;
 
-        inout_if                        : in    test_record;
-
         stream_out_data_comb            : out   std_ulogic_vector(7 downto 0);
         stream_out_data_registered      : out   std_ulogic_vector(7 downto 0);
         stream_out_data_wide            : out   std_ulogic_vector(63 downto 0);
