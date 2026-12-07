@@ -30,7 +30,9 @@ from cocotb.triggers import (
     ValueChange,
 )
 from cocotb.types import Logic, LogicArray, Range
-from cocotb_tools.sim_versions import VerilatorVersion
+from cocotb_tools.sim_versions import RivieraVersion, VerilatorVersion
+
+SIM_NAME = cocotb.SIM_NAME.lower()
 
 xfail_without_packed_indexing = cocotb.xfail(
     cocotb.SIM_NAME.startswith("Verilator")
@@ -39,9 +41,24 @@ xfail_without_packed_indexing = cocotb.xfail(
 )
 
 # Verilator 5.053 added distinct VPI types for packed structs and unions.
-FLATTENS_PACKED_STRUCT = cocotb.SIM_NAME.lower().startswith("icarus") or (
-    cocotb.SIM_NAME.lower().startswith("verilator")
-    and VerilatorVersion(cocotb.SIM_VERSION) < VerilatorVersion("5.053")
+FLATTENS_PACKED_STRUCT = SIM_NAME.startswith("verilator") and VerilatorVersion(
+    cocotb.SIM_VERSION
+) < VerilatorVersion("5.053")
+
+RIVIERA_VERSION = (
+    RivieraVersion(cocotb.SIM_VERSION) if SIM_NAME.startswith("riviera") else None
+)
+# Riviera-PRO 2022.10 - 2024.04 (VPI) does not discover packed union ports (gh-3587).
+RIVIERA_MISSES_UNION_PORT = RIVIERA_VERSION is not None and (
+    RivieraVersion("2022.10") <= RIVIERA_VERSION < RivieraVersion("2024.04")
+)
+# Riviera-PRO 2022.10 - 2024.10 ignores writes to packed struct ports,
+# and 2024.04 crashes on them (gh-3936).
+RIVIERA_IGNORES_STRUCT_PORT_WRITES = RIVIERA_VERSION is not None and (
+    RivieraVersion("2022.10") <= RIVIERA_VERSION < RivieraVersion("2024.10")
+)
+RIVIERA_CRASHES_ON_STRUCT_PORT_WRITES = RIVIERA_VERSION is not None and (
+    RivieraVersion("2024.04") <= RIVIERA_VERSION < RivieraVersion("2024.05")
 )
 
 
@@ -62,6 +79,10 @@ async def check_types(dut):
     assert type(dut.i_enum_arr2d_unpk) is ArrayObject
     assert type(dut.i_union_arr2d_unpk) is ArrayObject
     assert type(dut.i_pkt_arr2d_unpk) is ArrayObject
+    assert type(dut.i_typedef_3d) is PackedArrayObject
+    assert type(dut.i_typedef_3d[1]) is PackedArrayObject
+    assert type(dut.i_typedef_3d[1][2]) is PackedArrayObject
+    assert type(dut.i_typedef_3d[1][2][0]) is LogicObject
     assert isinstance(dut.i_packed[0], PackedObject)
     assert isinstance(dut.i_packed[0][0], LogicObject)
     assert dut.i_packed.size == 32
@@ -70,6 +91,9 @@ async def check_types(dut):
     assert dut.i_enum_arr2d.size == 16
     assert dut.i_union_arr2d.size == 128
     assert dut.i_pkt_arr2d.size == 176
+    assert dut.i_typedef_3d.size == 18
+    assert dut.i_typedef_3d[1].size == 9
+    assert dut.i_typedef_3d[1][2].size == 3
 
 
 @cocotb.test
@@ -304,6 +328,22 @@ async def iterate_2d(dut):
 
     for handle, val in zip(dut.o_packed, values):
         assert handle.value == val
+
+
+@cocotb.test()
+@xfail_without_packed_indexing
+async def read_write_typedef_3d(dut):
+    """Read/write a packed array of a typedef'd 2-D packed array"""
+
+    dut.i_typedef_3d.value = 0b101_110_111_000_001_010
+    await Timer(1)
+    assert dut.o_typedef_3d[1].value == 0b101_110_111
+    assert dut.o_typedef_3d[0][2].value == 0b000
+    assert dut.o_typedef_3d[0][0].value == 0b010
+
+    dut.i_typedef_3d[0][1].value = 0b111
+    await Timer(1)
+    assert dut.o_typedef_3d.value == 0b101_110_111_000_111_010
 
 
 # Multidimensional arrays with typed elements
@@ -717,3 +757,94 @@ async def packed_struct_member_triggers(dut):
     await RisingEdge(dut.pkt_var.dst.die)
     cocotb.start_soon(_drive_edges(dut.pkt_var.dst_local, [0, 0b10101]))
     await ValueChange(dut.pkt_var.dst_local)
+
+
+# Packed struct and union ports
+
+
+@cocotb.test
+@cocotb.xfail(FLATTENS_PACKED_STRUCT)
+async def packed_struct_port_type(dut):
+    """A packed struct port and its multi-dimensional members have the right types"""
+
+    assert type(dut.i_cfg) is PackedStructObject
+    assert dut.i_cfg.size == 21
+    assert type(dut.i_cfg.grid) is PackedArrayObject
+    assert dut.i_cfg.grid.size == 12
+    assert type(dut.i_cfg.grid[1]) is PackedArrayObject
+    assert dut.i_cfg.grid[1].size == 4
+    assert type(dut.i_cfg.grid[1][2]) is LogicObject
+    assert type(dut.i_cfg.entries) is PackedArrayObject
+    assert dut.i_cfg.entries.size == 9
+    assert type(dut.i_cfg.entries[0]) is PackedArrayObject
+    assert dut.i_cfg.entries[0].size == 3
+
+
+@cocotb.test
+@cocotb.skipif(
+    RIVIERA_CRASHES_ON_STRUCT_PORT_WRITES,
+    reason="Riviera-PRO 2024.04 crashes on writes to packed struct ports (gh-3936)",
+)
+@cocotb.xfail(
+    RIVIERA_IGNORES_STRUCT_PORT_WRITES,
+    reason="Riviera-PRO 2022.10 - 2024.10 ignores writes to packed struct ports",
+)
+async def packed_struct_port_write(dut):
+    """Write a whole packed struct port"""
+
+    dut.i_cfg.value = LogicArray("101010101010" + "110001010")
+    await Timer(1)
+    assert str(dut.o_cfg.value) == "101010101010" + "110001010"
+
+    dut.i_cfg.value = 0
+    await Timer(1)
+    assert str(dut.o_cfg.value) == "0" * 21
+
+
+@cocotb.test
+@cocotb.skipif(
+    RIVIERA_CRASHES_ON_STRUCT_PORT_WRITES,
+    reason="Riviera-PRO 2024.04 crashes on writes to packed struct ports (gh-3936)",
+)
+@cocotb.xfail(FLATTENS_PACKED_STRUCT, raises=AttributeError)
+@xfail_without_packed_indexing
+async def packed_struct_port_members(dut):
+    """Read/write multi-dimensional members of a packed struct port"""
+
+    dut.i_cfg.value = 0
+    await Timer(1)
+    dut.i_cfg.grid[1].value = 0b1001
+    dut.i_cfg.entries[2].value = 0b011
+    await Timer(1)
+    assert str(dut.o_cfg.value) == "0000" + "1001" + "0000" + "011" + "000" + "000"
+    assert dut.o_cfg.grid[1][3].value == 1
+    assert dut.o_cfg.entries[2].value == 0b011
+
+
+@cocotb.test
+@cocotb.xfail(RIVIERA_MISSES_UNION_PORT, raises=AttributeError)
+@cocotb.xfail(FLATTENS_PACKED_STRUCT)
+async def packed_union_port_type(dut):
+    """A packed union port is a PackedUnionObject with no range"""
+
+    assert type(dut.i_word) is PackedUnionObject
+    assert dut.i_word.size == 16
+    assert type(dut.i_word.raw) is PackedArrayObject
+    assert type(dut.i_word.halves) is PackedStructObject
+    with pytest.raises(TypeError):
+        _ = dut.i_word.range
+    with pytest.raises(TypeError):
+        dut.i_word[0]
+
+
+@cocotb.test
+@cocotb.xfail(RIVIERA_MISSES_UNION_PORT, raises=AttributeError)
+@cocotb.xfail(FLATTENS_PACKED_STRUCT, raises=AttributeError)
+async def packed_union_port_members(dut):
+    """Write one member of a packed union port and read the others"""
+
+    dut.i_word.halves.hi.value = 0xAB
+    dut.i_word.halves.lo.value = 0xCD
+    await Timer(1)
+    assert dut.o_word.raw.value == 0xABCD
+    assert dut.o_word.value == 0xABCD

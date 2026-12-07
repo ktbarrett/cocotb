@@ -35,6 +35,14 @@ typedef struct packed {
   logic val_b;
 } value_named_t;
 
+typedef logic [2:0] entry_t;
+typedef entry_t [2:0] entry_2d_t;  // width 9
+
+typedef struct packed {
+  logic [2:0][3:0] grid;
+  entry_2d_t       entries;
+} cfg_t;  // width 12 + 9 = 21
+
 
 module packed_array (
     input logic clk,
@@ -75,6 +83,16 @@ module packed_array (
     input  noc_hdr_t [1:0][3:0] i_pkt_arr2d,
     output noc_hdr_t [1:0][3:0] o_pkt_arr2d,
 
+    // Typedef'd 2-D packed array in another packed dimension.
+    input  entry_2d_t [1:0] i_typedef_3d,
+    output entry_2d_t [1:0] o_typedef_3d,
+
+    // Packed struct and union ports, with multi-dimensional packed members.
+    input  cfg_t  i_cfg,
+    output cfg_t  o_cfg,
+    input  word_u i_word,
+    output word_u o_word,
+
     input  color_e  i_enum_arr2d_unpk[1:0][3:0],
     input  word_u  i_union_arr2d_unpk[1:0][3:0],
     input  noc_hdr_t i_pkt_arr2d_unpk[1:0][3:0]
@@ -106,5 +124,8 @@ module packed_array (
   assign o_enum_arr2d   = i_enum_arr2d;
   assign o_union_arr2d  = i_union_arr2d;
   assign o_pkt_arr2d    = i_pkt_arr2d;
+  assign o_typedef_3d   = i_typedef_3d;
+  assign o_cfg          = i_cfg;
+  assign o_word         = i_word;
 
 endmodule
