@@ -8,7 +8,6 @@ import logging
 import os
 
 import cocotb
-from cocotb.clock import Clock
 from cocotb.handle import (
     ArrayObject,
     _HierarchyObjectBase,
@@ -23,63 +22,6 @@ LANGUAGE = os.environ["TOPLEVEL_LANG"].lower().strip()
 VERILATOR_FLATTENS_STRUCTS = SIM_NAME.startswith("verilator") and VerilatorVersion(
     cocotb.SIM_VERSION
 ) < VerilatorVersion("5.050")
-
-
-# NOTE: simulator-specific handling is done in this test itself, not via expect_error in the decorator
-# GHDL unable to access std_logic_vector generics (gh-2593) (hard crash, so skip)
-@cocotb.test(skip=SIM_NAME.startswith("ghdl"))
-async def test_read_write(dut):
-    """Test handle inheritance"""
-
-    cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
-
-    await Timer(10, "ns")
-
-    assert dut.param_logic.value == 1
-    assert dut.param_logic_vec.value == 0xDA
-
-    if LANGUAGE in ["vhdl"]:
-        assert dut.param_bool.value == 1
-        assert dut.param_int.value == 6
-        assert dut.param_real.value == 3.14
-        assert dut.param_char.value == ord("p")
-        assert dut.param_str.value == b"ARRAYMOD"
-
-    assert dut.const_logic.value == 0
-    assert dut.const_logic_vec.value == 0x3D
-
-    if LANGUAGE in ["vhdl"]:
-        assert dut.const_bool.value == 0
-        assert dut.const_int.value == 12
-        assert dut.const_real.value == 6.28
-        assert dut.const_char.value == ord("c")
-        assert dut.const_str.value == b"MODARRAY"
-
-    dut.select_in.value = 2
-
-    await Timer(10, "ns")
-
-    dut.sig_logic.value = 1
-    dut.sig_logic_vec.value = 0xCC
-
-    if LANGUAGE in ["vhdl"]:
-        dut.sig_bool.value = 1
-        dut.sig_int.value = 5000
-        dut.sig_real.value = 22.54
-        dut.sig_char.value = ord("Z")
-        dut.sig_str.value = b"Testing"
-
-    await Timer(10, "ns")
-
-    assert dut.port_logic_out.value == 1
-    assert dut.port_logic_vec_out.value == 0xCC
-
-    if LANGUAGE in ["vhdl"]:
-        assert dut.port_bool_out.value == 1
-        assert dut.port_int_out.value == 5000
-        assert dut.port_real_out.value == 22.54
-        assert dut.port_char_out.value == ord("Z")
-        assert dut.port_str_out.value == b"Testing"
 
 
 @cocotb.test

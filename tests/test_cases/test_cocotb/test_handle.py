@@ -19,9 +19,13 @@ import cocotb
 import cocotb.clock
 import cocotb.triggers
 from cocotb.handle import (
+    FixedStringObject,
     HierarchyArrayObject,
     HierarchyObject,
     Immediate,
+    IntegerObject,
+    LogicArrayObject,
+    PackedObject,
     StringObject,
 )
 from cocotb.triggers import FallingEdge, Timer, ValueChange
@@ -515,3 +519,272 @@ async def test_generate_loop_array(dut: Any) -> None:
         assert {scope._path for scope in gen} == {
             f"{dut._path}.{name}[{i}]" for i in indexes
         }
+
+
+@cocotb.skipif(LANGUAGE in ["vhdl"])
+@cocotb.test
+async def access_type_bit_verilog(dut):
+    """Access type bit in SystemVerilog"""
+    await Timer(1, "step")
+    assert dut.type_bit.value == 1, "The default value was incorrect"
+    dut.type_bit.value = 0
+    await Timer(1, "ns")
+    assert dut.type_bit.value == 0, "The assigned value was incorrect"
+
+    assert dut.type_bits.value == 0b11, "The default value was incorrect"
+    dut.type_bits.value = 0b00
+    await Timer(1, "ns")
+    assert dut.type_bits.value == 0b00, "The assigned value was incorrect"
+
+    assert dut.type_bits_uninitialized.value == 0b00, "The default value was incorrect"
+    dut.type_bits_uninitialized.value = 0b11
+    await Timer(1, "ns")
+    assert dut.type_bits_uninitialized.value == 0b11, "The assigned value was incorrect"
+
+
+@cocotb.skipif(LANGUAGE in ["vhdl"])
+@cocotb.test
+async def access_type_bit_verilog_metavalues(dut):
+    """Access type bit in SystemVerilog with metavalues that the type does not support.
+
+    Note that some simulators (wrongly) allow metavalues even for bits when taking the VPI route.
+    The metavalues still may show up as `0` and `1` in HDL (Xcelium and Riviera).
+    """
+    await Timer(1, "ns")
+    dut.type_bits.value = LogicArray("XZ")
+    await Timer(1, "ns")
+    if SIM_NAME.startswith(("icarus", "ncsim", "xmsim")):
+        assert dut.type_bits.value == "xz"
+    elif SIM_NAME.startswith(("riviera",)):
+        assert dut.type_bits.value == "10"
+    else:
+        assert dut.type_bits.value == "00"
+
+    dut.type_bits.value = LogicArray("ZX")
+    await Timer(1, "ns")
+    if SIM_NAME.startswith(("icarus", "ncsim", "xmsim")):
+        assert dut.type_bits.value == "zx"
+    elif SIM_NAME.startswith(("riviera",)):
+        assert dut.type_bits.value == "01"
+    else:
+        assert dut.type_bits.value == "00"
+
+
+@cocotb.xfail(
+    SIM_NAME.startswith("icarus"),
+    raises=AttributeError,
+    reason="Icarus does not support integer signals (gh-2598)",
+)
+@cocotb.xfail(
+    riviera_before_2025_04 and LANGUAGE in ["verilog"],
+    reason="Riviera-PRO before 2025.04 discovers integers as nets (gh-2597)",
+)
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    reason="GHDL discovers integers as nets (gh-2596)",
+)
+@cocotb.xfail(
+    SIM_NAME.startswith("verilator"),
+    reason="Verilator does not discover integers as IntegerObject",
+)
+@cocotb.test
+async def access_integer(dut):
+    """Integer should show as an IntegerObject"""
+    assert isinstance(dut.stream_in_int, IntegerObject)
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.test
+async def access_ulogic(dut):
+    """Access a std_ulogic as enum"""
+    _ = dut.stream_in_valid
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    reason="GHDL discovers generics as vpiParameter (gh-2722)",
+)
+@cocotb.test
+async def access_constant_integer(dut):
+    """
+    Access a constant integer
+    """
+    assert isinstance(dut.isample_module1.EXAMPLE_WIDTH, IntegerObject)
+    assert dut.isample_module1.EXAMPLE_WIDTH.value == 7
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    reason="GHDL discovers generics as vpiParameter (gh-2722)",
+)
+@cocotb.test
+async def access_constant_string_vhdl(dut):
+    """Access to a string, both constant and signal."""
+    constant_string = dut.isample_module1.EXAMPLE_STRING
+    assert isinstance(constant_string, FixedStringObject)
+    assert constant_string.value == b"TESTING"
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    reason="GHDL discovers strings as vpiNetArray (gh-2584)",
+)
+@cocotb.test
+async def test_writing_string_undersized(dut):
+    assert isinstance(dut.stream_in_string, FixedStringObject)
+    test_string = b"cocotb"
+    previous = dut.stream_out_string.value
+    assert previous != test_string
+    dut.stream_in_string.value = Immediate(test_string)
+    assert dut.stream_out_string.value == previous
+    await Timer(1, "ns")
+    assert dut.stream_out_string.value == test_string
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    reason="GHDL discovers strings as vpiNetArray (gh-2584)",
+)
+@cocotb.test
+async def test_writing_string_oversized(dut):
+    assert isinstance(dut.stream_in_string, FixedStringObject)
+    test_string = b"longer_than_the_array" * 5
+
+    # This should raise a ValueError because the string is
+    # longer than the fixed size of the string object
+    with pytest.raises(ValueError):
+        dut.stream_in_string.value = Immediate(test_string)
+
+
+@cocotb.skipif(LANGUAGE in ["vhdl"] or SIM_NAME.startswith("riviera"))
+@cocotb.xfail(
+    SIM_NAME.startswith("icarus"),
+    raises=AttributeError,
+    reason="Icarus does not discover SystemVerilog string variables",
+)
+@cocotb.test
+async def access_const_string_verilog(dut):
+    """Access to a const Verilog string."""
+
+    await Timer(10, "ns")
+    assert isinstance(dut.STRING_CONST, StringObject)
+    assert dut.STRING_CONST.value == b"TESTING_CONST"
+
+    dut.STRING_CONST.value = b"MODIFIED"
+    await Timer(10, "ns")
+    assert dut.STRING_CONST.value != b"TESTING_CONST"
+
+
+@cocotb.skipif(LANGUAGE in ["vhdl"])
+@cocotb.xfail(
+    SIM_NAME.startswith("icarus"),
+    raises=AttributeError,
+    reason="Icarus does not discover SystemVerilog string variables",
+)
+@cocotb.test
+async def access_var_string_verilog(dut):
+    """Access to a var Verilog string."""
+
+    await Timer(10, "ns")
+    assert isinstance(dut.STRING_VAR, StringObject)
+    assert dut.STRING_VAR.value == b"TESTING_VAR"
+
+    dut.STRING_VAR.value = b"MODIFIED"
+    await Timer(10, "ns")
+    assert dut.STRING_VAR.value == b"MODIFIED"
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    reason="GHDL discovers generics as vpiParameter (gh-2722)",
+)
+@cocotb.test
+async def access_constant_boolean(dut):
+    """Test access to a constant boolean"""
+    assert isinstance(dut.isample_module1.EXAMPLE_BOOL, IntegerObject)
+    assert bool(dut.isample_module1.EXAMPLE_BOOL.value) is True
+
+
+@cocotb.skipif(LANGUAGE in ["verilog"])
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"), reason="GHDL discovers booleans as vpiNet (gh-2596)"
+)
+@cocotb.test
+async def access_boolean(dut):
+    """Test access to a boolean"""
+    assert isinstance(dut.stream_out_bool, IntegerObject)
+
+    curr_val = dut.stream_in_bool.value
+    dut.stream_in_bool.value = Immediate(not curr_val)
+    await Timer(1, "ns")
+    assert curr_val != dut.stream_out_bool.value
+
+
+# Icarus reports vpiVector=0 for single-element vectors (e.g. `logic [0:0]`), so cocotb
+# discovers them as scalar LogicObject instances rather than vector instances.
+# The root cause is upstream in Icarus (https://github.com/steveicarus/iverilog/issues/1441);
+# this test pins the expected behavior and is marked xfail for Icarus until that is fixed.
+# See cocotb/cocotb#5686.
+@cocotb.xfail(
+    SIM_NAME.startswith("icarus"),
+    reason="Icarus reports single-element vectors as scalars (gh-5686, steveicarus/iverilog#1441)",
+)
+@cocotb.test
+async def single_element_vector_is_not_scalar(dut):
+    """A single-element vector should be discovered as a vector, not a scalar."""
+    # Verilog vectors are packed; VHDL vectors are not.
+    expected = PackedObject if LANGUAGE in ["verilog"] else LogicArrayObject
+    assert isinstance(dut.one_bit_vector, expected)
+
+
+# GHDL crashes on generics and constants of these types (gh-2593).
+@cocotb.skipif(LANGUAGE != "vhdl" or SIM_NAME.startswith("ghdl"))
+@cocotb.test
+async def access_scalar_generics_vhdl(dut: Any) -> None:
+    """Read generics of scalar types"""
+
+    assert dut.INT_PARAM.value == 123
+    assert dut.REAL_PARAM.value == 3.14
+    assert dut.CHAR_PARAM.value == ord("p")
+    assert dut.LOGIC_PARAM.value == 1
+    assert dut.LOGIC_VEC_PARAM.value == 0xDA
+
+
+# GHDL crashes on generics and constants of these types (gh-2593).
+@cocotb.skipif(LANGUAGE != "vhdl" or SIM_NAME.startswith("ghdl"))
+@cocotb.test
+async def access_scalar_constants_vhdl(dut: Any) -> None:
+    """Read constants of scalar types"""
+
+    assert dut.BOOL_CONST.value == 0
+    assert dut.INT_CONST.value == 12
+    assert dut.REAL_CONST.value == 6.28
+    assert dut.CHAR_CONST.value == ord("c")
+    assert dut.STRING_CONST.value == b"MODARRAY"
+    assert dut.LOGIC_CONST.value == 0
+    assert dut.LOGIC_VEC_CONST.value == 0x3D
+
+
+@cocotb.skipif(LANGUAGE != "vhdl")
+@cocotb.test
+async def access_character_vhdl(dut: Any) -> None:
+    """Write and read a character signal"""
+
+    dut.stream_in_char.value = ord("Z")
+    await Timer(1, "ns")
+    assert dut.stream_out_char.value == ord("Z")
+
+
+@cocotb.skipif(LANGUAGE != "verilog")
+@cocotb.test
+async def access_logic_parameters_verilog(dut: Any) -> None:
+    """Read logic and logic vector parameters and localparams"""
+
+    assert dut.LOGIC_PARAM.value == 1
+    assert dut.LOGIC_VEC_PARAM.value == 0xDA
+    assert dut.LOGIC_VEC_LOCALPARAM.value == 0x3D

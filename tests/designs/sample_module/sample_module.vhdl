@@ -15,7 +15,11 @@ use work.sample_module_package.all;
 
 entity sample_module is
     generic (
-        INT_PARAM                       : integer   := 123
+        INT_PARAM                       : integer   := 123;
+        REAL_PARAM                      : real      := 3.14;
+        CHAR_PARAM                      : character := 'p';
+        LOGIC_PARAM                     : std_logic := '1';
+        LOGIC_VEC_PARAM                 : std_logic_vector(7 downto 0) := X"DA"
     );
     port (
         clk                             : in    std_ulogic;
@@ -31,6 +35,7 @@ entity sample_module is
         stream_in_int                   : in    integer;
         stream_in_string                : in    string(1 to 64);
         stream_in_bool                  : in    boolean;
+        stream_in_char                  : in    character;
 
         stream_out_data_comb            : out   std_ulogic_vector(7 downto 0);
         stream_out_data_registered      : out   std_ulogic_vector(7 downto 0);
@@ -39,7 +44,8 @@ entity sample_module is
         stream_out_real                 : out   real;
         stream_out_int                  : out   integer;
         stream_out_string               : out   string(1 to 64);
-        stream_out_bool                 : out   boolean
+        stream_out_bool                 : out   boolean;
+        stream_out_char                 : out   character
     );
 end;
 
@@ -81,6 +87,15 @@ architecture impl of sample_module is
     signal temp             : std_logic_vector(NUM_OF_MODULES-1 downto 0);
 
     signal stream_in_string_asciival_sum : natural;
+
+    -- for testing constants of scalar types
+    constant BOOL_CONST      : boolean   := false;
+    constant INT_CONST       : integer   := 12;
+    constant REAL_CONST      : real      := 6.28;
+    constant CHAR_CONST      : character := 'c';
+    constant STRING_CONST    : string    := "MODARRAY";
+    constant LOGIC_CONST     : std_logic := '0';
+    constant LOGIC_VEC_CONST : std_logic_vector(7 downto 0) := X"3D";
 
     -- for testing weird signal names
     signal \weird.signal(1)\              : std_ulogic_vector(3 downto 0);
@@ -148,6 +163,7 @@ begin
     stream_out_int       <= stream_in_int;
     stream_out_string    <= stream_in_string;
     stream_out_bool      <= stream_in_bool;
+    stream_out_char      <= stream_in_char;
     stream_out_data_wide(3 downto 2) <= stream_in_data_wide(3 downto 2);
 
     isample_module1 : component sample_module_1

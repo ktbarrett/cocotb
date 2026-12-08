@@ -25,7 +25,9 @@ endmodule : sub
 module sample_module #(
     parameter INT_PARAM = 12,
     parameter REAL_PARAM = 3.14,
-    parameter STRING_PARAM = "Test"
+    parameter STRING_PARAM = "Test",
+    parameter logic LOGIC_PARAM = 1'b1,
+    parameter logic [7:0] LOGIC_VEC_PARAM = 8'hDA
 )(
     input                                       clk,
 
@@ -51,6 +53,8 @@ module sample_module #(
     output                                      and_output
 
 );
+
+localparam logic [7:0] LOGIC_VEC_LOCALPARAM = 8'h3D;
 
 `ifndef __ICARUS__
 localparam string STRING_LOCALPARAM = "TESTING_LOCALPARAM";
@@ -200,6 +204,19 @@ end
 always @(mybits_uninitialized) begin
     $display("%m: mybits_uninitialized has been updated, new value is %b", mybits_uninitialized);
 end
+// for the bit type tests, which need values that no other test writes
+bit type_bit;
+bit [1:0] type_bits;
+bit [1:0] type_bits_uninitialized;
+initial begin
+    type_bit = 1;
+    type_bits = '1;
+end
+always @(type_bit or type_bits or type_bits_uninitialized) begin
+    $display("%m: type_bit=%b type_bits=%b type_bits_uninitialized=%b",
+             type_bit, type_bits, type_bits_uninitialized);
+end
+
 always @(one_bit_vector) begin
     $display("%m: one_bit_vector has been updated, new value is %b", one_bit_vector);
 end
