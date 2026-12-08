@@ -125,6 +125,15 @@ generate
         sub arr_sub();
     end
 
+    // Generate loops with ascending and descending non-zero ranges.
+    for (i = 16; i <= 19; i = i + 1) begin : asc_gen
+        sub asc_sub();
+    end
+
+    for (i = 3; i >= 0; i = i - 1) begin : desc_gen
+        sub desc_sub();
+    end
+
     for (i = 1; i <= 2; i = i + 1) begin : outer_scope
         localparam int outer_param = i * 2;
         genvar j;

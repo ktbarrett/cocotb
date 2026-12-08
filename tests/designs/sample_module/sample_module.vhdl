@@ -98,6 +98,19 @@ begin
         end process;
     end generate;
 
+    -- Generate loops with ascending and descending non-zero ranges.
+    asc_gen: for i in 16 to 19 generate
+        signal sig : std_ulogic;
+    begin
+        sig <= clk;
+    end generate;
+
+    desc_gen: for i in 3 downto 0 generate
+        signal sig : std_ulogic;
+    begin
+        sig <= clk;
+    end generate;
+
     process (clk) begin
         if rising_edge(clk) then
             stream_out_data_registered <= stream_in_data;

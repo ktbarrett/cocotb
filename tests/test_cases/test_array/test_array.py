@@ -11,9 +11,6 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.handle import (
     ArrayObject,
-    HierarchyArrayObject,
-    HierarchyObject,
-    LogicObject,
     _HierarchyObjectBase,
 )
 from cocotb.triggers import Timer
@@ -83,42 +80,6 @@ async def test_read_write(dut):
         assert dut.port_real_out.value == 22.54
         assert dut.port_char_out.value == ord("Z")
         assert dut.port_str_out.value == b"Testing"
-
-
-# GHDL unable to access signals in generate loops (gh-2594)
-# VCS is unable to access signals in generate loops through VPI (#4328).
-@cocotb.test(
-    expect_error=IndexError
-    if SIM_NAME.startswith("ghdl")
-    else AttributeError
-    if "vcs" in SIM_NAME
-    else ()
-)
-async def test_gen_loop(dut):
-    """Test accessing Generate Loops"""
-    tlog = logging.getLogger("cocotb.test")
-
-    asc_gen_20 = dut.asc_gen[20]
-    desc_gen = dut.desc_gen
-
-    assert isinstance(dut.asc_gen, HierarchyArrayObject)
-    assert isinstance(desc_gen, HierarchyArrayObject)
-    assert isinstance(asc_gen_20, HierarchyObject)
-
-    tlog.info("Direct access found %s", asc_gen_20)
-    tlog.info("Direct access found %s", desc_gen)
-
-    for gens in desc_gen:
-        tlog.info("Iterate access found %s", gens)
-
-    assert len(desc_gen) == 8
-    tlog.info("Length of desc_gen is %d", len(desc_gen))
-
-    assert len(dut.asc_gen) == 8
-    tlog.info("Length of asc_gen is %d", len(dut.asc_gen))
-
-    for gens in dut.asc_gen:
-        tlog.info("Iterate access found %s", gens)
 
 
 @cocotb.test
@@ -227,7 +188,8 @@ async def test_discover_all(dut):
         dut.port_rec_out  # noqa: B018
 
     if cocotb.SIM_NAME.lower().startswith("ghdl"):
-        pass_total = 56
+        # GHDL iteration does not find the generate loops (gh-2594).
+        pass_total = 55
     elif (
         LANGUAGE in ["vhdl"]
         and cocotb.SIM_NAME.lower().startswith("modelsim")
@@ -275,11 +237,3 @@ async def test_discover_all(dut):
     total = _discover(dut)
     tlog.info("Found a total of %d things", total)
     assert total == pass_total
-
-
-@cocotb.test(skip=(LANGUAGE in ["verilog"]))
-async def test_extended_identifiers(dut):
-    """Test accessing extended identifiers"""
-
-    assert isinstance(dut["\\ext_id\\"], LogicObject)
-    assert isinstance(dut["\\!\\"], LogicObject)

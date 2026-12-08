@@ -18,7 +18,12 @@ import pytest
 import cocotb
 import cocotb.clock
 import cocotb.triggers
-from cocotb.handle import Immediate, StringObject
+from cocotb.handle import (
+    HierarchyArrayObject,
+    HierarchyObject,
+    Immediate,
+    StringObject,
+)
 from cocotb.triggers import FallingEdge, Timer, ValueChange
 from cocotb.types import Logic, LogicArray
 from cocotb_tools.sim_versions import RivieraVersion
@@ -485,3 +490,28 @@ async def test_edge_on_vectors(dut: Any) -> None:
     # Test that edges on 1-bit signal don't raise an error
     await cocotb.triggers.RisingEdge(dut.one_bit_vector)
     await cocotb.triggers.FallingEdge(dut.one_bit_vector)
+
+
+@cocotb.xfail(
+    SIM_NAME.startswith("ghdl"),
+    raises=IndexError,
+    reason="GHDL does not find the elements of generate loops (gh-2594)",
+)
+@cocotb.xfail(
+    "vcs" in SIM_NAME,
+    raises=AttributeError,
+    reason="VCS cannot access generate loops through VPI (gh-4328)",
+)
+@cocotb.test
+async def test_generate_loop_array(dut: Any) -> None:
+    """A generate loop is an indexable, iterable array of scopes"""
+
+    for name, indexes in (("asc_gen", range(16, 20)), ("desc_gen", range(4))):
+        gen = getattr(dut, name)
+        assert type(gen) is HierarchyArrayObject
+        assert type(gen[indexes[0]]) is HierarchyObject
+        assert gen[indexes[0]]._path == f"{dut._path}.{name}[{indexes[0]}]"
+        assert len(gen) == 4
+        assert {scope._path for scope in gen} == {
+            f"{dut._path}.{name}[{i}]" for i in indexes
+        }
