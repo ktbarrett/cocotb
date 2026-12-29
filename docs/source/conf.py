@@ -128,8 +128,8 @@ autodoc_default_options = {
 
 autodoc_typehints = "both"  # show type hints in signature and parameter list
 autodoc_typehints_description_target = "documented"
-# Link the built-in range type to Python's docs when local range properties also match.
-autodoc_type_aliases = {"range": "python:range"}
+# # Link the built-in range type to Python's docs when local range properties also match.
+# autodoc_type_aliases = {"range": "python:range"}
 maximum_signature_line_length = 78
 
 # use short "a | b" syntax for Literal types
